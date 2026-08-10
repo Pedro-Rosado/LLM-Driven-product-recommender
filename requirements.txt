@@ -1,0 +1,5 @@
+openai==2.53.0
+pandas==3.0.5
+psycopg2_binary==2.9.12
+python-dotenv==1.2.2
+openpyxl==3.1.5
