@@ -9,7 +9,7 @@ Agentic LLM based product recommendation system, built for Part 2 of the JTA The
 > The database used during development is private and not included in this delivery. To run the project, you first need to create your own database and populate it using the scripts and source data provided here. This takes about 5 minutes.
 
 1. Create a PostgreSQL database with the pgvector extension (a free tier on [Neon](https://neon.tech) works well and avoids local installation issues).
-2. Copy `.env.example` to `.env` and fill in your own values:
+2. Create an `.env` file and fill in your own values:
    ```
    DATABASE_URL=postgresql://<user>:<password>@<host>/<database>?sslmode=require
    OPENAI_API_KEY=sk-...
