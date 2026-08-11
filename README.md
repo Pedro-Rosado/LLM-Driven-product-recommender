@@ -80,8 +80,8 @@ The agent is implemented as an explicit loop over the OpenAI function calling AP
 
 | Tool | Used for |
 |---|---|
-| `search_products` | Exact, objective filters: category, franchise, franchise exclusion, type, maximum recipient age, store availability |
-| `get_related_products` | Recommendations based on a named reference product, using real co-purchase affinity (not just thematic similarity) |
+| `search_products` | Exact, objective filters: category, franchise, type, minimum age, store availability |
+| `get_related_products` | Recommendations based on a named reference product, using real co-purchase affinity |
 | `get_product_details` | Full details of a single, specifically named product |
 | `semantic_search` | Vague or conceptual requests with no product named, using embedding similarity |
 
@@ -90,7 +90,7 @@ The agent is implemented as an explicit loop over the OpenAI function calling AP
 - The agent may only recommend products actually returned by its tools. It is instructed never to invent product names, prices, stock, or availability.
 - Off topic queries (unrelated to Nintendo Switch products) are declined directly, without calling any tool.
 - Tool call errors (for example, a model passing an invalid argument name) are caught and returned to the model as an error message, so it can retry with corrected arguments instead of crashing the whole run.
-- Product name matching for the agent's tools uses a three tier fallback: exact match, then partial case-insensitive match, then a semantic embedding search (only accepted above a similarity threshold) for names the earlier tiers cannot resolve, such as ambiguous or misspelled product names.
+- Product name matching for the agent's tools uses a two tier fallback: exact match and a then partial case-insensitive match
 
 ---
 
@@ -98,7 +98,7 @@ The agent is implemented as an explicit loop over the OpenAI function calling AP
 
 Three candidate models were tested on an identical battery of queries (from a simple pizza request that should be declined, to a multi constraint recommendation and an impossible request): `gpt-4.1-nano`, `gpt-4.1-mini`, and `gpt-5-mini`.
 
-**Result:** `gpt-4.1-mini` was selected as the production model. It matched or exceeded `gpt-4.1-nano` on response quality, and matched `gpt-5-mini` on most queries except the most complex ones, at a fraction of the cost and latency. `gpt-5-mini` produced more detailed answers on complex queries but was substantially slower and, in some cases, made redundant or repeated tool calls before answering, occasionally reaching the iteration limit.
+**Result:** `gpt-4.1-mini` was selected as the production model. It matched or exceeded `gpt-4.1-nano` on response quality, and matched `gpt-5-mini` on most queries except the most complex ones, at a fraction of the cost and latency. `gpt-5-mini` produced more detailed answers on complex queries but was substantially slower.
 
 At production scale (millions of queries per month), the cost gap between `gpt-4.1-nano` and `gpt-4.1-mini` becomes more significant, and a model routing strategy (a cheap model handling simple queries, escalating to a stronger model for complex ones) is recommended as a next step rather than committing to a single fixed model.
 
@@ -111,6 +111,9 @@ project2/
 ├── db/
 │   ├── schema.sql          # table definitions, indexes, pgvector extension
 │   └── connection.py       # DATABASE_URL based connection helper (.env)
+├── data/
+│   ├── dataset.json
+|   └── Nintendo_Cooccurrence_Matrix.xlsx
 ├── ingestion/
 │   ├── load_data.py        # loads dataset.json and the co-occurrence matrix into Postgres
 │   ├── compute_affinity.py # computes and stores the PMI affinity score
@@ -123,12 +126,11 @@ project2/
 ├── tests/
 │   ├── qa_queries.py       # the QA battery of test queries
 │   └── compare_models.py   # runs the battery across all three models and reports cost, latency, and correctness
-├── dataset.json
-├── Nintendo_Cooccurrence_Matrix.xlsx
+├── presentation/
+|   ├── Presentation.html
+|   └── Presentation.ipynb       # data exploration, agent demo, model comparison, and write-up
 ├── main.py                 # quick manual test: runs a single query through the agent
-├── .env.example
-├── requirements.txt
-└── Presentation.ipynb       # data exploration, agent demo, model comparison, and write-up
+└── requirements.txt
 ```
 
 ---
@@ -136,7 +138,7 @@ project2/
 ## Setup (detailed)
 
 1. Create a PostgreSQL database with the pgvector extension.
-2. Create a `.env` file in the project root (see `.env.example`) with:
+2. Create a `.env` file in the project root with:
    ```
    DATABASE_URL=postgresql://<user>:<password>@<host>/<database>?sslmode=require
    OPENAI_API_KEY=sk-...
@@ -168,19 +170,19 @@ project2/
 
 ## Known limitations
 
-- No real time stock or price data, only historical aggregated sales.
+- No real time historical data, only aggregated sales.
 - The co-occurrence matrix has no time decay, it treats a purchase from years ago the same as a recent one.
-- PMI is unstable for rare product pairs (see above).
-- Only one embedding model was tested (`text-embedding-3-small`); a larger model was not evaluated for potential precision gains.
-- The QA battery has a small sample size (a handful of queries) and relies partly on human judgment, since keyword based automated checks can produce false positives (a correct answer mentioning an excluded product's name in context was once flagged as a failure).
+- PMI is unstable for rare product pairs.
+- Only one embedding model was tested (`text-embedding-3-small`), a larger model was not evaluated for potential precision gains.
+- The QA battery has a small sample size (8 queries) and relies partly on human judgment.
 - The agent's fixed iteration limit can be reached on queries that require detail on multiple products at once.
 
 ---
 
 ## Next steps
 
-1. A larger, more adversarial test set, evaluated with an LLM judge rather than keyword matching alone.
-2. An HNSW index on the embedding column once the catalog grows large enough to justify it (not needed at the current scale).
+1. A larger, more adversarial test set, evaluated with an LLM judge.
+2. An HNSW index on the embedding column once the catalog grows large enough to justify it.
 3. Real time sales integration with a timestamp column on the co-occurrence table, to support recency weighted recommendations.
 4. A minimum count threshold or Bayesian shrinkage for the PMI score.
 5. A model routing system that uses a cheaper model for simple queries and escalates to a stronger model for complex ones.
