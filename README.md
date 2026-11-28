@@ -129,9 +129,6 @@ nintendo-switch-recommender/
 ├── tests/
 │   ├── qa_queries.py           # the QA battery of test queries
 │   └── compare_models.py       # runs the battery across all three models and reports cost, latency, and correctness
-├── presentation/
-│   ├── Presentation.html
-│   └── Presentation.ipynb      # data exploration, agent demo, model comparison, and write-up
 ├── main.py                     # quick manual test: runs a single query through the agent
 └── requirements.txt
 ```
